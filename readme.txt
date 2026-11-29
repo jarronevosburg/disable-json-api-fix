@@ -3,7 +3,7 @@ Contributors: dmchale, tangrufus
 Tags: admin, api, json, REST, rest-api, disable
 Requires at least: 4.9
 Requires PHP: 5.6
-Tested up to: 6.3
+Tested up to: 7.1
 Stable tag: 1.8
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -45,6 +45,9 @@ This plugin is ONLY meant to disable endpoints accessible via the core REST API 
 3. The Settings page lets you selectively whitelist endpoints registered with the REST API, on a per-user-role basis.
 
 == Changelog ==
+
+= 1.9-alpha =
+* Fixed admin settings UI listing routes under the wrong namespace when plugins register routes out of namespace order (GitHub #55).
 
 = 1.8 =
 * Tested up to WP v6.3

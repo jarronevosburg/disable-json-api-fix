@@ -8,49 +8,80 @@ class DRA_Admin {
 	 * @param string $role
 	 */
 	static function display_route_checkboxes( $role = 'none' ) {
-		$all_namespaces = DRA_Helpers::get_all_rest_namespaces();
-		$all_routes     = DRA_Helpers::get_all_rest_routes();
+		$grouped        = DRA_Helpers::get_rest_routes_grouped_by_namespace();
 		$allowed_routes = DRA_Helpers::get_allowed_routes( $role );
 
-		$loopCounter       = 0;
-		$current_namespace = '';
+		$loop_counter = 0;
+		$is_first     = true;
 
-		foreach ( $all_routes as $route ) {
-			$is_route_namespace = in_array( ltrim( $route, "/" ), $all_namespaces );
-			$checkedProp        = self::get_route_checked_prop( $route, $allowed_routes );
-
-			if ( $is_route_namespace || "/" == $route ) {
-				$current_namespace = $route;
-				if ( 0 != $loopCounter ) {
-					echo "</ul>";
-				}
-
-				$route_for_display = ( "/" == $route ) ? "/ <em>" . esc_html__( "REST API ROOT", "disable-json-api" ) . "</em>" : esc_html( $route );
-				echo "<label class='switch'><input name='rest_routes[]' value='$route' type='checkbox' id='dra_namespace_$loopCounter' onclick='dra_namespace_click(\"$route\", $loopCounter)' $checkedProp><span class='slider'></span></label><h2><label for='dra_namespace_$loopCounter'>&nbsp;$route_for_display</label></h2><ul>";
-
-				if ( "/" == $route ) {
-					echo "<li>" . sprintf( esc_html__( "On this website, the REST API root is %s", "disable-json-api" ), "<strong>" . rest_url() . "</strong>" ) . "</li>";
-				}
-
-			} else {
-				echo "<li><label class='switch'><input name='rest_routes[]' id='dra_namespace_$loopCounter' value='$route' type='checkbox' data-namespace='$current_namespace' $checkedProp><span class='slider'></span></label><label for='dra_namespace_$loopCounter'>&nbsp;" . esc_html( $route ) . "</label></li>";
+		foreach ( $grouped as $namespace_route => $routes ) {
+			if ( empty( $routes ) && '/' !== $namespace_route ) {
+				continue;
 			}
 
-			$loopCounter ++;
+			if ( ! $is_first ) {
+				echo '</ul>';
+			}
+			$is_first = false;
+
+			$checked_prop      = self::get_route_checked_prop( $namespace_route, $allowed_routes );
+			$is_root           = ( '/' === $namespace_route );
+			$route_for_display = $is_root
+				? '/ <em>' . esc_html__( 'REST API ROOT', 'disable-json-api' ) . '</em>'
+				: esc_html( $namespace_route );
+
+			$namespace_is_routable = in_array( $namespace_route, $routes, true ) || $is_root;
+
+			if ( $namespace_is_routable ) {
+				printf(
+					"<label class='switch'><input name='rest_routes[]' value='%s' type='checkbox' id='dra_namespace_%d' onclick='dra_namespace_click(\"%s\", %d)' %s><span class='slider'></span></label><h2><label for='dra_namespace_%d'>&nbsp;%s</label></h2><ul>",
+					esc_attr( $namespace_route ),
+					$loop_counter,
+					esc_js( $namespace_route ),
+					$loop_counter,
+					$checked_prop,
+					$loop_counter,
+					$route_for_display
+				);
+
+				if ( $is_root ) {
+					echo '<li>' . sprintf(
+						/* translators: %s: REST API root URL */
+						esc_html__( 'On this website, the REST API root is %s', 'disable-json-api' ),
+						'<strong>' . esc_url( rest_url() ) . '</strong>'
+					) . '</li>';
+				}
+
+				$loop_counter++;
+			} else {
+				echo '<h2>' . esc_html( $namespace_route ) . '</h2><ul>';
+			}
+
+			foreach ( $routes as $route ) {
+				if ( $route === $namespace_route ) {
+					continue;
+				}
+
+				$checked_prop = self::get_route_checked_prop( $route, $allowed_routes );
+				printf(
+					"<li><label class='switch'><input name='rest_routes[]' id='dra_namespace_%d' value='%s' type='checkbox' data-namespace='%s' %s><span class='slider'></span></label><label for='dra_namespace_%d'>&nbsp;%s</label></li>",
+					$loop_counter,
+					esc_attr( $route ),
+					esc_attr( $namespace_route ),
+					$checked_prop,
+					$loop_counter,
+					esc_html( $route )
+				);
+				$loop_counter++;
+			}
 		}
-		echo "</ul>";
+
+		if ( ! $is_first ) {
+			echo '</ul>';
+		}
 	}
 
 
-	/**
-	 * During comparison, encode the route being requested in the same fashion that it's stored in the database option
-	 * Encoding during save happens in Disable_REST_API::maybe_process_settings_form()
-	 *
-	 * @param $route
-	 * @param $allowed_routes
-	 *
-	 * @return string
-	 */
 	static function get_route_checked_prop( $route, $allowed_routes ) {
 		$is_route_checked = in_array( esc_html( $route ), array_map( 'esc_html', $allowed_routes ), true );
 

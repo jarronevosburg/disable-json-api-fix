@@ -15,6 +15,115 @@ class DRA_Helpers {
 
 
 	/**
+	 * Group REST routes under their namespaces for the settings UI.
+	 *
+	 * WP_REST_Server::get_routes() returns routes in registration order, which
+	 * can interleave paths from different namespaces. display_route_checkboxes()
+	 * previously assumed adjacency implied the same namespace (GitHub #55).
+	 *
+	 * Uses WP_REST_Server::get_routes( $namespace ) when that argument exists,
+	 * and falls back to prefix matching so this still works on WordPress 4.9+.
+	 * Namespaces are assigned longest-first so a route is not claimed by a
+	 * shorter prefix of another namespace.
+	 *
+	 * @return array Array of namespace route (e.g. '/wp/v2' or '/') => list of routes.
+	 */
+	static function get_rest_routes_grouped_by_namespace() {
+		$server     = rest_get_server();
+		$all_routes = array_keys( $server->get_routes() );
+		$namespaces = $server->get_namespaces();
+		$grouped    = array();
+		$seen       = array();
+
+		if ( in_array( '/', $all_routes, true ) ) {
+			$grouped['/'] = array( '/' );
+			$seen['/']    = true;
+		}
+
+		// Preserve the server's namespace order in the UI.
+		foreach ( $namespaces as $namespace ) {
+			$grouped[ '/' . $namespace ] = array();
+		}
+
+		$namespaces_by_length = $namespaces;
+		usort(
+			$namespaces_by_length,
+			function ( $a, $b ) {
+				return strlen( $b ) - strlen( $a );
+			}
+		);
+
+		foreach ( $namespaces_by_length as $namespace ) {
+			$prefix       = '/' . $namespace;
+			$namespace_routes = self::get_routes_for_namespace( $server, $namespace, $all_routes );
+
+			$ordered = array();
+			if ( in_array( $prefix, $namespace_routes, true ) ) {
+				$ordered[]     = $prefix;
+				$seen[ $prefix ] = true;
+			}
+
+			foreach ( $namespace_routes as $route ) {
+				if ( isset( $seen[ $route ] ) ) {
+					continue;
+				}
+				$ordered[]       = $route;
+				$seen[ $route ]  = true;
+			}
+
+			$grouped[ $prefix ] = $ordered;
+		}
+
+		$orphans = array();
+		foreach ( $all_routes as $route ) {
+			if ( ! isset( $seen[ $route ] ) ) {
+				$orphans[] = $route;
+			}
+		}
+		if ( ! empty( $orphans ) ) {
+			if ( ! isset( $grouped['/'] ) ) {
+				$grouped['/'] = array();
+			}
+			$grouped['/'] = array_merge( $grouped['/'], $orphans );
+		}
+
+		return $grouped;
+	}
+
+
+	/**
+	 * Routes belonging to a single REST namespace.
+	 *
+	 * @param WP_REST_Server $server     REST server instance.
+	 * @param string         $namespace  Namespace without a leading slash.
+	 * @param array          $all_routes Fallback list of all route paths.
+	 *
+	 * @return array Route paths in that namespace.
+	 */
+	static function get_routes_for_namespace( $server, $namespace, $all_routes ) {
+		$use_native_arg = false;
+		if ( method_exists( $server, 'get_routes' ) ) {
+			$reflection = new ReflectionMethod( $server, 'get_routes' );
+			$use_native_arg = $reflection->getNumberOfParameters() >= 1;
+		}
+
+		if ( $use_native_arg ) {
+			return array_keys( $server->get_routes( $namespace ) );
+		}
+
+		$prefix = '/' . $namespace;
+		$routes = array();
+		foreach ( $all_routes as $route ) {
+			if ( $route === $prefix || 0 === strpos( $route, $prefix . '/' ) ) {
+				$routes[] = $route;
+			}
+		}
+
+		return $routes;
+	}
+
+
+	/**
 	 * Make sure this is called after wp-settings.php is loaded, or the `rest_get_server()` will throw 500's
 	 *
 	 * @return string[]
