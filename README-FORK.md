@@ -1,0 +1,1 @@
+This is a fork of Disable REST API (https://github.com/dmchale/disable-json-api) by Dave McHale, with a fix for GitHub issue #55 (admin UI grouped routes under the wrong namespace). The fix is the commit "Fix admin UI grouping routes...". Maintained by Jarron Vosburg.
